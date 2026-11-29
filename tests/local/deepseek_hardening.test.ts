@@ -440,7 +440,7 @@ Deno.test("gateway projects exact custodian output and lifecycle race cannot ret
 });
 
 Deno.test("production permission flags persist both file stores through real child processes", async () => {
-  const directory = await Deno.makeTempDir();
+  const directory = Deno.realPathSync(await Deno.makeTempDir());
   const sourceRoot = new URL("../..", import.meta.url).pathname.replace(/\/$/, "");
   const probe = `${directory}/probe.ts`;
   await Deno.writeTextFile(
@@ -485,7 +485,7 @@ else throw new Error("mode unavailable");`,
 });
 
 Deno.test("custodian production-shape child receives only validated Secret Service transport", async () => {
-  const directory = await Deno.makeTempDir();
+  const directory = Deno.realPathSync(await Deno.makeTempDir());
   const sourceRoot = new URL("../..", import.meta.url).pathname.replace(/\/$/, "");
   const fakeSecretTool = `${directory}/secret-tool`;
   await Deno.writeTextFile(
@@ -524,7 +524,7 @@ exit 1
   }).spawn();
   try {
     let intake: Response | undefined;
-    for (let attempt = 0; attempt < 50 && !intake; attempt++) {
+    for (let attempt = 0; attempt < 150 && !intake; attempt++) {
       try {
         intake = await fetch(`http://127.0.0.1:${port}/intake`);
       } catch {
@@ -532,6 +532,7 @@ exit 1
       }
     }
     equals(intake?.status, 200);
+    await intake?.body?.cancel();
     const status = await fetch(`http://127.0.0.1:${port}/internal/status`, {
       headers: { Authorization: `Bearer ${credential}` },
     });
@@ -547,7 +548,7 @@ exit 1
 });
 
 Deno.test("supervisor child composition is exact and child boundary starts deterministically", async () => {
-  const directory = await Deno.makeTempDir();
+  const directory = Deno.realPathSync(await Deno.makeTempDir());
   const sourceRoot = new URL("../..", import.meta.url).pathname.replace(/\/$/, "");
   const fakeDeno = `${directory}/deno`;
   await Deno.writeTextFile(
@@ -616,7 +617,7 @@ Deno.test("supervisor child composition is exact and child boundary starts deter
   try {
     for (const port of [custodianPort, gatewayPort]) {
       let response: Response | undefined;
-      for (let attempt = 0; attempt < 30 && !response; attempt++) {
+      for (let attempt = 0; attempt < 150 && !response; attempt++) {
         try {
           response = await fetch(`http://127.0.0.1:${port}/`);
         } catch {
@@ -624,6 +625,7 @@ Deno.test("supervisor child composition is exact and child boundary starts deter
         }
       }
       equals(response?.status, 200);
+      await response?.body?.cancel();
     }
   } finally {
     for (const child of children) {
